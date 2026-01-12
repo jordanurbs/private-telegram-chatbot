@@ -1,0 +1,640 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "03883d30-de4e-46e9-95b1-b551fc793a33",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1,
+      "position": [
+        -928,
+        496
+      ],
+      "webhookId": "c471efe7-bbf9-46b2-8d1f-2373bef18fca"
+    },
+    {
+      "parameters": {
+        "functionCode": "const webhookData = $input.first().json;\nconst messageData = webhookData.message || null;\nconst messageText = messageData?.text || '';\nconst chatId = messageData?.chat?.id || null;\nconst username = messageData?.from?.username || null;\n\nconst hasVoice = !!messageData?.voice;\nconst hasAudio = !!messageData?.audio;\nconst hasText = !!(messageText && messageText.trim().length > 0);\n\nconst voiceFileId = messageData?.voice?.file_id || null;\nconst audioFileId = messageData?.audio?.file_id || null;\nconst audioFileName = messageData?.audio?.file_name || null;\n\n// Replace placeholders with allowed Telegram usernames\nconst allowedUsernames = ['<TELEGRAM_USERNAME_1>', '<TELEGRAM_USERNAME_2>'];\nconst isAllowedUser = allowedUsernames.includes(username);\n\nconst hasAudioContent = hasVoice || hasAudio;\nconst finalFileId = voiceFileId || audioFileId;\nconst inputType = hasAudioContent ? 'voice' : hasText ? 'text' : 'unknown';\n\nlet routeType;\nif (hasAudioContent && isAllowedUser && finalFileId) routeType = 'process_voice';\nelse if (hasText && isAllowedUser) routeType = 'process_text';\nelse if ((hasAudioContent || hasText) && !isAllowedUser) routeType = 'auth_denied';\nelse if (hasAudioContent && !finalFileId) routeType = 'invalid_input';\nelse if (isAllowedUser && !hasAudioContent && !hasText) routeType = 'auth_granted';\nelse routeType = 'invalid_input';\n\nreturn {\n  json: {\n    chatId,\n    username,\n    messageText,\n    hasVoice: hasAudioContent,\n    hasText,\n    voiceFileId: finalFileId,\n    audioFileName,\n    routeType,\n    inputType,\n    isAllowedUser\n  }\n};"
+      },
+      "id": "1ac41812-0107-4788-9294-52d19de4eedb",
+      "name": "Auth + Routing",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        -720,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.routeType }}",
+              "value2": "process_voice"
+            }
+          ]
+        }
+      },
+      "id": "44ef5d9f-8727-4e79-8e17-ee2a674b085d",
+      "name": "Check: Process Voice?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        -496,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.routeType }}",
+              "value2": "process_text"
+            }
+          ]
+        }
+      },
+      "id": "65e1fd85-298d-4df7-a55c-802ed316aaaf",
+      "name": "Check: Process Text?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        -496,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.routeType }}",
+              "value2": "auth_granted"
+            }
+          ]
+        }
+      },
+      "id": "d1c600d6-8376-4397-9b94-9adc87431d50",
+      "name": "Check: Auth Granted?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        -496,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.routeType }}",
+              "value2": "auth_denied"
+            }
+          ]
+        }
+      },
+      "id": "c112f141-2c8b-48ec-abdb-664b0d0652b5",
+      "name": "Check: Auth Denied?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        -496,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.routeType }}",
+              "value2": "invalid_input"
+            }
+          ]
+        }
+      },
+      "id": "3d637c53-3ba4-40f8-8aee-ed3400124fe3",
+      "name": "Check: Invalid Input?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        -496,
+        432
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chatId }}",
+        "text": "You are authorized. Send a Telegram voice message or a text message to continue.",
+        "additionalFields": {}
+      },
+      "id": "ee4aa53e-e9f4-4bea-9043-06e5d342a4a9",
+      "name": "Auth Granted",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        -240,
+        624
+      ],
+      "webhookId": "982ab0e6-6851-4472-ac20-9f7a2d6e06f4"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chatId }}",
+        "text": "You are not authorized to use this bot.",
+        "additionalFields": {}
+      },
+      "id": "0d89f343-85b9-460a-be6c-b7a8b3e3d990",
+      "name": "Auth Denied",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        -240,
+        784
+      ],
+      "webhookId": "35a54eb7-1941-4e17-863e-0a857afac4e6"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chatId }}",
+        "text": "Please send a Telegram voice message (voice note) or a text message.",
+        "additionalFields": {}
+      },
+      "id": "cc683170-3ded-4087-84e4-2865fc1de488",
+      "name": "Invalid Input",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        -240,
+        416
+      ],
+      "webhookId": "cddc6424-e0c9-41c3-86f3-43fcbb8a5f3b"
+    },
+    {
+      "parameters": {
+        "jsCode": "const { routeType, voiceFileId, messageText } = $json;\n\nif (routeType === 'process_voice') {\n  if (!voiceFileId || typeof voiceFileId !== 'string' || voiceFileId.trim().length < 10) {\n    throw new Error('Invalid Telegram file_id. Expected a non-empty string (typically long).');\n  }\n}\n\nif (routeType === 'process_text') {\n  if (!messageText || messageText.trim() === '') {\n    throw new Error('Invalid text message: empty input.');\n  }\n}\n\nreturn { json: $json };"
+      },
+      "id": "55eb2031-89d2-4d75-a326-3e665815b316",
+      "name": "Validation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -256,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "fileId": "={{ $json.voiceFileId }}",
+        "additionalFields": {}
+      },
+      "id": "07df2322-37e1-4d6f-9b45-b4f5bff27c1a",
+      "name": "Get Voice File",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -32,
+        0
+      ],
+      "webhookId": "127a02ad-b11f-449a-8c00-53ac4fe7b569"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.deepgram.com/v1/listen",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "nova-3"
+            },
+            {
+              "name": "smart_format",
+              "value": "true"
+            },
+            {
+              "name": "encoding",
+              "value": "opus"
+            },
+            {
+              "name": "mip_opt_out",
+              "value": "true"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "data",
+        "options": {}
+      },
+      "id": "94f0d6f6-8fe2-4abb-8e33-05e2a5771b69",
+      "name": "Deepgram Transcribe",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        160,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "HYtTSFBv0cZRWxCe",
+          "name": "deepgram api"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "functionCode": "const deepgramResponse = $json;\nconst authData = $('Auth + Routing').first().json;\n\nconst transcription = deepgramResponse?.results?.channels?.[0]?.alternatives?.[0]?.transcript || '';\n\nreturn {\n  json: {\n    text: transcription || '[Transcription Error: No transcript returned]',\n    inputType: 'voice',\n    conversationHistory: [],\n    chatId: authData.chatId,\n    username: authData.username\n  }\n};"
+      },
+      "id": "f3858d92-c488-4db6-8c17-d94d31672fe3",
+      "name": "Process Voice Transcription",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        368,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "functionCode": "const authData = $('Auth + Routing').first().json;\nconst messageText = $json.messageText || '';\n\nreturn {\n  json: {\n    text: messageText,\n    textInput: messageText,\n    inputType: 'text',\n    conversationHistory: [],\n    chatId: authData.chatId,\n    username: authData.username\n  }\n};"
+      },
+      "id": "ff573387-b730-47a8-bbab-6eca04171b64",
+      "name": "Process Text Input",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        208,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "functionCode": "const authData = $('Auth + Routing').first().json;\nconst inputType = $json.inputType || 'unknown';\nconst userInput = inputType === 'voice' ? ($json.text || '') : ($json.textInput || $json.text || '');\n\nreturn {\n  json: {\n    userInput,\n    inputType,\n    chatId: authData.chatId,\n    username: authData.username\n  }\n};"
+      },
+      "id": "e8d52acd-af4c-40f8-8c64-e4897c7a6769",
+      "name": "Prepare AI Agent Data",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        640,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.chatId }}"
+      },
+      "id": "50b02736-57f1-4af5-a09b-b11681404080",
+      "name": "Simple Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        928,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "venice-uncensored",
+          "mode": "list",
+          "cachedResultName": "venice-uncensored"
+        },
+        "options": {}
+      },
+      "id": "3b3fa597-7ea7-4d02-9bb1-303fc4397751",
+      "name": "Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        720,
+        544
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "kZLvSe6jG58oZeVW",
+          "name": "VeniceAI"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.userInput }}",
+        "options": {
+          "systemMessage": "You are a helpful conversational assistant. You receive either speech-to-text transcriptions or text messages. Maintain context and respond clearly and concisely."
+        }
+      },
+      "id": "93fe6331-24cf-408d-8b09-a2b486c687d6",
+      "name": "Conversational AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2,
+      "position": [
+        832,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "functionCode": "const aiResponse = $json.output || $json.content || $json.response || '';\nconst authData = $('Auth + Routing').first().json;\n\nconst MAX_LENGTH = 4000;\nlet finalResponse = aiResponse;\nif (finalResponse.length > MAX_LENGTH) {\n  finalResponse = finalResponse.slice(0, MAX_LENGTH) + '\\n\\n... (Message truncated due to length)';\n}\n\nreturn {\n  json: {\n    chatId: authData.chatId,\n    text: finalResponse\n  }\n};"
+      },
+      "id": "bb98e254-8500-4d5b-906b-7e48e367f78e",
+      "name": "Format Final Response",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        1168,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chatId }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "98e60544-09e6-41e7-bde2-4e60139f86ce",
+      "name": "Send Response",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        1392,
+        320
+      ],
+      "webhookId": "f252bb4a-0bfe-4a2d-b64a-d771783d9ebb"
+    },
+    {
+      "parameters": {
+        "functionCode": "const aiResponse = $json.output || $json.content || $json.response || '';\nconst inputData = $input.first().json;\n\nconst entry = {\n  chatId: inputData.chatId,\n  username: inputData.username,\n  userMessage: {\n    content: inputData.userInput,\n    type: inputData.inputType,\n    timestamp: new Date().toISOString()\n  },\n  aiResponse: {\n    content: aiResponse,\n    timestamp: new Date().toISOString()\n  },\n  saved: false,\n  note: 'Conversation history storage not implemented. Add DB integration here.'\n};\n\nreturn { json: entry };"
+      },
+      "id": "fabe3345-5d06-40f6-a728-9b6d5d5e3631",
+      "name": "Update Conversation History",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        1184,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Setup Instructions (Sanitized)\n\n### 1) Telegram\n- Create a Telegram bot with BotFather and copy the bot token.\n- In n8n, create a Telegram credential and paste the bot token.\n- Select that credential in Telegram Trigger and all Telegram nodes.\n\n### 2) Authorization (Allowed Users)\n- In the Auth + Routing node, replace allowedUsernames placeholders with the Telegram usernames you want to allow.\n\n### 3) Voice Transcription (Optional)\n- Create a Deepgram API key at https://deepgram.com\n- In n8n, create an HTTP Header Auth credential for Deepgram (you can do this inside the \"Deepgram Transcribe\" node)\n- Assign the header auth credential to the Deepgram Transcribe node.\n\n### 4) Venice API Key\n- Create credential for \"OpenAI Chat Model\" using Venice's Base URL: https://api.venice.ai/api/v1\n- Assign this credential to the Chat Model node\n\n### 5) Test\n- Send a text message and confirm you get a reply.\n- Send a voice message and confirm transcription + reply (if Deepgram configured).",
+        "height": 556,
+        "width": 520
+      },
+      "id": "95a503c5-2cc1-4c8b-8140-dc796bffb835",
+      "name": "Sticky Note (Setup)",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1360,
+        -160
+      ]
+    }
+  ],
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Auth + Routing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Auth + Routing": {
+      "main": [
+        [
+          {
+            "node": "Check: Auth Granted?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Check: Process Voice?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Check: Process Text?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Check: Invalid Input?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Check: Auth Denied?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check: Process Voice?": {
+      "main": [
+        [
+          {
+            "node": "Validation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check: Process Text?": {
+      "main": [
+        [
+          {
+            "node": "Process Text Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check: Auth Granted?": {
+      "main": [
+        [
+          {
+            "node": "Auth Granted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check: Auth Denied?": {
+      "main": [
+        [
+          {
+            "node": "Auth Denied",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check: Invalid Input?": {
+      "main": [
+        [
+          {
+            "node": "Invalid Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validation": {
+      "main": [
+        [
+          {
+            "node": "Get Voice File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Voice File": {
+      "main": [
+        [
+          {
+            "node": "Deepgram Transcribe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Deepgram Transcribe": {
+      "main": [
+        [
+          {
+            "node": "Process Voice Transcription",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Voice Transcription": {
+      "main": [
+        [
+          {
+            "node": "Prepare AI Agent Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Text Input": {
+      "main": [
+        [
+          {
+            "node": "Prepare AI Agent Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare AI Agent Data": {
+      "main": [
+        [
+          {
+            "node": "Conversational AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Conversational AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Conversational AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conversational AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Format Final Response",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Update Conversation History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Final Response": {
+      "main": [
+        [
+          {
+            "node": "Send Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "instanceId": "9b24fa27e95a0f300e887c68ec13244b714fc607092e9874698b1673f91aa186"
+  }
+}
