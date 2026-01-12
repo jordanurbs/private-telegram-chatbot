@@ -7,7 +7,7 @@ This repo contains a sanitized n8n workflow JSON for a Telegram bot that:
 - Maintains short-term conversation context using an n8n **Memory** node (per chat)
 
 ## Contents
-- `telegram-voice-text-bot.sanitized.json` (the workflow export you import into n8n)
+- `n8n-venice-private-chatbot.json` (the workflow export you import into n8n)
 
 ## How It Works (High Level)
 1. **Telegram Trigger** receives incoming messages
@@ -37,7 +37,7 @@ This repo contains a sanitized n8n workflow JSON for a Telegram bot that:
 ## Setup
 ### 1) Import the workflow
 1. In n8n, go to **Workflows → Import from File** 
-2. Import `telegram-voice-text-bot.sanitized.json`
+2. Import `n8n-venice-private-chatbot.json`
 
 ### 2) Create credentials in n8n
 #### Telegram
